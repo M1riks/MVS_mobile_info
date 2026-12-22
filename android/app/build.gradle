@@ -1,0 +1,13 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.example.perfmon'
+    compileSdk 33
+    defaultConfig {
+        applicationId "com.example.perfmon"
+        minSdk 24
+        targetSdk 33
+        versionCode 1
+        versionName "1.0"
+    }
+}

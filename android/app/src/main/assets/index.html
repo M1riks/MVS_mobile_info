@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>perf</title>
+<style>
+  body { background:#111; color:#0f0; font-family:monospace; font-size:13px; padding:12px; }
+  pre { white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<pre id="out">запуск...</pre>
+<script>
+const SERVER = "http://192.168.1.100:8080/";  // адрес компа в локалке
+const out = document.getElementById("out");
+
+let frames = 0, lastFps = 0, fps = 0;
+let native = {};   // сюда Java кидает cpu/mem
+
+function log(obj) {
+  out.textContent = JSON.stringify(obj, null, 2);
+}
+
+function frame() {
+  frames++;
+  const now = performance.now();
+  if (now - lastFps >= 1000) {
+    fps = frames;
+    frames = 0;
+    lastFps = now;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Java вызывает это из WebView.evaluateJavascript
+window.onNativeMetrics = function(json) {
+  try { native = JSON.parse(json); } catch(e) {}
+};
+
+async function send() {
+  const m = {
+    t: Date.now(),
+    fps: fps,
+    js_heap_mb: performance.memory
+      ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(2)
+      : null,
+    heap_limit_mb: performance.memory
+      ? +(performance.memory.jsHeapSizeLimit / 1048576).toFixed(2)
+      : null,
+    cpu_percent: native.cpu ?? null,
+    mem_mb: native.mem ?? null,
+    threads: native.threads ?? null,
+  };
+  log(m);
+  try {
+    await fetch(SERVER, {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify(m),
+    });
+  } catch (e) {
+    // сервер недоступен — не падаем
+  }
+}
+
+setInterval(send, 3000);
+</script>
+</body>
+</html>
